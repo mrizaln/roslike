@@ -1,0 +1,101 @@
+#pragma once
+
+#include "roslike/topic.hpp"
+#include "roslike/util.hpp"
+
+#include <optional>
+
+namespace roslike
+{
+    template <typename... Ts>
+        requires (sizeof...(Ts) > 0)
+    class Sub
+    {
+    public:
+        Sub(Topic<Ts>&... topics)
+            : Sub{ std::index_sequence_for<Ts...>{}, topics... }
+        {
+        }
+
+        // nullopt: stop requested. Single waiting thread.
+        std::optional<Recv<util::GetFront<Ts...>>> wait(std::stop_token stop_token = {})
+            requires (sizeof...(Ts) == 1)
+        {
+            while (const auto slot = m_waiter->wait(stop_token)) {
+                if (auto msg = poll(*slot, std::index_sequence_for<Ts...>{})) {
+                    return std::move(std::get<0>(std::move(msg).value().variant));
+                }
+            }
+            return std::nullopt;
+        }
+
+        // nullopt: nothing pending right now.
+        std::optional<Recv<util::GetFront<Ts...>>> try_receive()
+            requires (sizeof...(Ts) == 1)
+        {
+            // hint from waiter may be stale (empty, already consumed), thus the while loop
+            while (const auto slot = m_waiter->try_take()) {
+                if (auto msg = poll(*slot, std::index_sequence_for<Ts...>{})) {
+                    return std::move(std::get<0>(std::move(msg).value().variant));
+                }
+            }
+            return std::nullopt;
+        }
+
+        // nullopt: stop requested. Single waiting thread.
+        std::optional<MultiRecv<Ts...>> wait(std::stop_token stop_token = {})
+            requires (sizeof...(Ts) > 1)
+        {
+            while (const auto slot = m_waiter->wait(stop_token)) {
+                if (auto msg = poll(*slot, std::index_sequence_for<Ts...>{})) {
+                    return msg;
+                }
+            }
+            return std::nullopt;
+        }
+
+        // nullopt: nothing pending right now.
+        std::optional<MultiRecv<Ts...>> try_receive()
+            requires (sizeof...(Ts) > 1)
+        {
+            // hint from waiter may be stale (empty, already consumed), thus the while loop
+            while (const auto slot = m_waiter->try_take()) {
+                if (auto msg = poll(*slot, std::index_sequence_for<Ts...>{})) {
+                    return msg;
+                }
+            }
+            return std::nullopt;
+        }
+
+    private:
+        using Cursors = std::tuple<Cursor<Ts>...>;
+
+        template <std::size_t... Is>
+        Sub(std::index_sequence<Is...>, Topic<Ts>&... topics)
+            : m_waiter{ std::make_shared<Waiter>(sizeof...(topics)) }
+            , m_cursors{ topics.attach(m_waiter, Slot{ Is })... }
+        {
+        }
+
+        template <std::size_t I>
+        std::optional<MultiRecv<Ts...>> poll_one()
+        {
+            auto result = std::get<I>(m_cursors).try_receive(*m_waiter, Slot{ I });
+            if (not result) {    // the hint outlived its message
+                return std::nullopt;
+            }
+            return MultiRecv<Ts...>{ std::move(result).value() };
+        }
+
+        template <std::size_t... Is>
+        std::optional<MultiRecv<Ts...>> poll(Slot slot, std::index_sequence<Is...>)
+        {
+            auto message = std::optional<MultiRecv<Ts...>>{};
+            ((slot.index() == Is && (message = poll_one<Is>(), true)) || ...);
+            return message;
+        }
+
+        std::shared_ptr<Waiter> m_waiter;
+        Cursors                 m_cursors;
+    };
+}
