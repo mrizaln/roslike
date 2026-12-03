@@ -35,9 +35,23 @@ namespace roslike
     class Waiter
     {
     public:
+        Waiter() = default;
+
+        /**
+         * @brief Create a new Waiter for `slot_count` of slots from the get-go.
+         *
+         * @param slot_count Number of slots to be created for the Waiter.
+         */
         explicit Waiter(std::size_t slot_count)
-            : m_queued(slot_count, false)
+            : m_queued_slots(slot_count, false)
         {
+        }
+
+        Slot add_slot()
+        {
+            auto lock = std::scoped_lock{ m_mutex };
+            m_queued_slots.push_back(false);
+            return Slot{ m_queued_slots.size() - 1 };
         }
 
         /// Notify is deduplicated for the same slot, thus there may more data queued than what appears. The
@@ -45,12 +59,16 @@ namespace roslike
         /// remains in its queue.
         void notify(Slot slot)
         {
+            if (slot.index() >= m_queued_slots.size()) {
+                throw std::runtime_error{ "slot index exceed available slots of this Waiter" };
+            }
+
             {
                 auto lock = std::scoped_lock{ m_mutex };
-                if (m_queued[slot.index()]) {
+                if (m_queued_slots[slot.index()]) {
                     return;
                 }
-                m_queued[slot.index()] = true;
+                m_queued_slots[slot.index()] = true;
                 m_ready.push_back(slot);
             }
 
@@ -82,13 +100,13 @@ namespace roslike
         {
             auto slot = std::move(m_ready.front());
             m_ready.pop_front();
-            m_queued[slot.index()] = false;
+            m_queued_slots[slot.index()] = false;
             return slot;
         }
 
         std::mutex                  m_mutex;
         std::condition_variable_any m_signal;
         std::deque<Slot>            m_ready;
-        std::vector<bool>           m_queued;
+        std::vector<bool>           m_queued_slots;
     };
 }
