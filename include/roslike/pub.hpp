@@ -42,7 +42,7 @@ namespace roslike
         }
 
     private:
-        using Topics = std::tuple<Topic<Ts>&...>;
+        using Topics = std::tuple<Topic<Ts>...>;
 
         Topics m_topics;
     };

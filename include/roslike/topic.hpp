@@ -28,14 +28,6 @@ namespace roslike
         {
         }
 
-        ~Topic() { close(); }
-
-        Topic(Topic&&)            = delete;
-        Topic& operator=(Topic&&) = delete;
-
-        Topic(const Topic&)            = delete;
-        Topic& operator=(const Topic&) = delete;
-
         void close()
         {
 
@@ -102,11 +94,6 @@ namespace roslike
         }
 
     private:
-        explicit Topic(std::shared_ptr<State<T>> state)
-            : m_state{ std::move(state) }
-        {
-        }
-
         std::vector<Target> collect_targets(std::scoped_lock<std::mutex>&)
         {
             auto targets = std::vector<Target>{};
