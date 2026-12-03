@@ -20,6 +20,13 @@ namespace roslike
     class Registry
     {
     public:
+        ~Registry()
+        {
+            for (auto& [_, topic] : m_topics) {
+                topic->close();
+            }
+        }
+
         template <typename... Ts>
         Pub<Ts...> create_pub()
         {

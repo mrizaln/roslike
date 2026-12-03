@@ -15,8 +15,12 @@ namespace roslike
     {
     public:
         virtual ~TopicBase() = default;
+        virtual void close() = 0;
     };
 
+    /**
+     * @brief Represent an event that a user can publish or subscribe.
+     */
     template <typename T>
     class Topic : public TopicBase
     {
@@ -28,7 +32,7 @@ namespace roslike
         {
         }
 
-        void close()
+        void close() override
         {
 
             auto targets = std::vector<Target>{};
