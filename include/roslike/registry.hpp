@@ -75,6 +75,8 @@ namespace roslike
         template <typename T>
         Topic<T>& find_or_create_topic()
         {
+            auto lock = std::scoped_lock{ m_topics_mutex };
+
             auto found = m_topics.find(typeid(T));
             if (found == m_topics.end()) {
                 auto topic   = std::make_unique<Topic<T>>();
@@ -85,6 +87,7 @@ namespace roslike
             return *static_cast<Topic<T>*>(found->second.get());
         }
 
+        std::mutex  m_topics_mutex;
         TopicsTable m_topics;
 
         // TODO: how's the callback table and waiter?
