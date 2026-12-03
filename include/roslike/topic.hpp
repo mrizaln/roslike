@@ -97,6 +97,15 @@ namespace roslike
             return Cursor{ m_state, next_sequence };
         }
 
+        void detach(const Waiter& waiter, Slot slot)
+        {
+            auto lock = std::scoped_lock{ m_state->mutex };
+
+            std::erase_if(m_state->listeners, [&](const Listener& l) {
+                return l.waiter.lock().get() == &waiter && l.slot == slot;
+            });
+        }
+
     private:
         std::vector<Target> collect_targets(std::scoped_lock<std::mutex>&)
         {
