@@ -13,16 +13,22 @@ namespace roslike
     class Slot
     {
     public:
-        explicit constexpr Slot(std::size_t index) noexcept
-            : m_index(index)
-        {
-        }
+        template <typename... Ts>
+            requires (sizeof...(Ts) > 0)
+        friend class Sub;
+
+        friend class Waiter;
 
         constexpr std::size_t index() const noexcept { return m_index; }
 
         constexpr bool operator==(const Slot&) const noexcept = default;
 
     private:
+        explicit constexpr Slot(std::size_t index) noexcept
+            : m_index(index)
+        {
+        }
+
         std::size_t m_index;
     };
 
