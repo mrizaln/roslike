@@ -7,18 +7,37 @@
 
 namespace roslike
 {
+    /**
+     * @brief Subscriber interface of a `Topic` of message Ts.
+     *
+     * The parameter tpyes of this template must be unique and contain 1 or more types.
+     */
     template <typename... Ts>
         requires (sizeof...(Ts) > 0)
     class Sub
     {
     public:
+        /**
+         * @brief Create a new Subscriber interface from topics.
+         *
+         * @param topics List of `Topic` of certain types.
+         *
+         * The types inside each of the `Topic` must be unique.
+         */
         Sub(Topic<Ts>&... topics)
             : Sub{ std::index_sequence_for<Ts...>{}, topics... }
         {
         }
 
-        // nullopt: stop requested. Single waiting thread.
-        std::optional<Recv<util::GetFront<Ts...>>> wait(std::stop_token stop_token = {})
+        /**
+         * @brief Block the thread of the caller to wait for new message.
+         *
+         * @param stop_token Token for cooperative cancellation.
+         *
+         * @return A `Recv` object containing message from publisher, or `std::nullopt` when stop is
+         * requested.
+         */
+        std::optional<Recv<util::GetFront<Ts...>>> wait(std::stop_token stop_token)
             requires (sizeof...(Ts) == 1)
         {
             while (const auto slot = m_waiter->wait(stop_token)) {
@@ -29,7 +48,12 @@ namespace roslike
             return std::nullopt;
         }
 
-        // nullopt: nothing pending right now.
+        /**
+         * @brief Try getting a new pending message from `Topic` queue if any.
+         *
+         * @return A `Recv` object containing message from publisher or `std::nullopt` when there is no
+         * message yet.
+         */
         std::optional<Recv<util::GetFront<Ts...>>> try_receive()
             requires (sizeof...(Ts) == 1)
         {
@@ -42,8 +66,15 @@ namespace roslike
             return std::nullopt;
         }
 
-        // nullopt: stop requested. Single waiting thread.
-        std::optional<MultiRecv<Ts...>> wait(std::stop_token stop_token = {})
+        /**
+         * @brief Block the thread of the caller to wait for new message.
+         *
+         * @param stop_token Token for cooperative cancellation.
+         *
+         * @return A `MultiRecv` object containing message from publisher, or `std::nullopt` when stop is
+         * requested.
+         */
+        std::optional<MultiRecv<Ts...>> wait(std::stop_token stop_token)
             requires (sizeof...(Ts) > 1)
         {
             while (const auto slot = m_waiter->wait(stop_token)) {
@@ -54,7 +85,12 @@ namespace roslike
             return std::nullopt;
         }
 
-        // nullopt: nothing pending right now.
+        /**
+         * @brief Try getting a new pending message from `Topic` queue if any.
+         *
+         * @return A `MultiRecv` object containing message from publisher or `std::nullopt` when there is no
+         * message yet.
+         */
         std::optional<MultiRecv<Ts...>> try_receive()
             requires (sizeof...(Ts) > 1)
         {

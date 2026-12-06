@@ -17,6 +17,14 @@ namespace roslike
         // clang-format on
     };
 
+    /**
+     * @brief A received state from publisher.
+     *
+     * This struct can represent two kind of state received from publisher:
+     * - Closed state
+     * - Message state, which contains the message itself and the number of messages dropped from the queue
+     *   between the last message received and current message.
+     */
     template <typename T>
     struct Recv
     {
@@ -53,6 +61,9 @@ namespace roslike
         Status status = recv::Closed{};
     };
 
+    /**
+     * @brief Collection of `Recv` for multiple kind of messages.
+     */
     template <typename... Ts>
     struct MultiRecv
     {
@@ -71,6 +82,11 @@ namespace roslike
         std::variant<Recv<Ts>...> variant;
     };
 
+    /**
+     * @brief Overloaded visitor helper.
+     *
+     * Feel free to use this for user code.
+     */
     template <typename... Fs>
     struct Overload : Fs...
     {

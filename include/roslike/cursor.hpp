@@ -9,14 +9,31 @@
 
 namespace roslike
 {
-    template <typename T>
-    class Topic;
-
+    /**
+     * @brief A self-advancing view to the message queue of `Topic`.
+     *
+     * As the name suggest, this class is only a cursor to the underlying queue. This cursor doesn't know
+     * anything about whether a message is newly published or not. It only knows what message to read then
+     * advance itself. If the cursor were to fall behind the message queue it will readjust itself and report
+     * the amount of readjustment as dropped messages.
+     */
     template <typename T>
     class Cursor
     {
     public:
-        // nullopt: stale, the hint outlived its message
+        /**
+         * @brief Try to get a new pending message from the cursor and notify waiter if there are more.
+         *
+         * @param waiter The waiter to be notified when there are more than one message pending.
+         * @param slot The slot to be notified in the waiter.
+         *
+         * @return A `Recv` object containing message from publisher or `std::nullopt` when there is no
+         * message or message dropped.
+         *
+         * A dropped message can happen when the subscriber is not polling for messages fast enough, thus
+         * hints/notifications for waiter became stale as the message the notification was for has been out
+         * from the queue.
+         */
         std::optional<Recv<T>> try_receive(Waiter& waiter, Slot slot)
         {
             auto result   = std::optional<Recv<T>>{};
@@ -50,6 +67,7 @@ namespace roslike
                     .message      = m_state->buf.at(off),
                     .missed_count = missed_count,
                 } });
+
                 has_more = m_next_seq < m_state->sent_count or m_state->closed;
             }
 
@@ -63,7 +81,8 @@ namespace roslike
         }
 
     private:
-        friend class Topic<T>;
+        template <typename>
+        friend class Topic;
 
         Cursor(std::shared_ptr<State<T>> state, std::uint64_t next_msg)
             : m_state{ std::move(state) }

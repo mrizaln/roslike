@@ -19,44 +19,58 @@ namespace roslike
     };
 
     /**
-     * @brief Represent an event that a user can publish or subscribe.
+     * @brief Represent a channel connecting multiple publishers and subscribers exchanging messages of T.
+     *
+     * The purpose of Topic is to be a center piece of communication between multiple users that want to
+     * exchange messages without knowing each other. It maintains a list of listeners that will be notified
+     * whenever a publisher publishes a message of T.
      */
     template <typename T>
     class Topic : public TopicBase
     {
     public:
-        static constexpr std::size_t ringbuf_capacity = 1024;
-
-        Topic()
+        /**
+         * @brief Create a new `Topic` with specified queue capacity.
+         *
+         * @param ringbuf_capacity Maximum number of backlog for messages to be sent to subscribers.
+         */
+        Topic(std::size_t ringbuf_capacity)
             : m_state{ std::make_shared<State<T>>(ringbuf_capacity) }
         {
         }
 
+        /**
+         * @brief Close the channel for this `Topic`.
+         */
         void close() override
         {
-
-            auto targets = std::vector<Target>{};
+            auto notifiers = std::vector<PinnedNotifier>{};
 
             {
                 auto lock = std::scoped_lock{ m_state->mutex };
-
                 if (m_state->closed) {
                     return;
                 }
 
                 m_state->closed = true;
-                targets         = collect_targets(lock);
-                m_state->listeners.clear();
+                notifiers       = collect_notifiers(lock);
+                m_state->notifiers.clear();
             }
 
-            notify_all(targets);
+            notify_all(notifiers);
         }
 
-        /// return false when channel closed
+        /**
+         * @brief Queue a new message to this `Topic` then notify waiters about it.
+         *
+         * @param data The message to be queued.
+         *
+         * @return False when channel closed, true otherwise.
+         */
         bool send(T&& data)
         {
-            auto message = std::make_shared<const T>(std::move(data));
-            auto targets = std::vector<Target>{};
+            auto message   = std::make_shared<const T>(std::move(data));
+            auto notifiers = std::vector<PinnedNotifier>{};
 
             {
                 auto lock = std::scoped_lock{ m_state->mutex };
@@ -66,15 +80,23 @@ namespace roslike
 
                 m_state->buf.push_back(std::move(message));
                 ++m_state->sent_count;
-
-                targets = collect_targets(lock);
+                notifiers = collect_notifiers(lock);
             }
 
-            notify_all(targets);
+            notify_all(notifiers);
             return true;
         }
 
-        // The cursor only observes messages sent after this call.
+        /**
+         * @brief Attach a waiter to notify when messages published to this `Topic`.
+         *
+         * @param waiter Waiter instance the `Topic` will notify whenever a message published.
+         * @param slot The slot to notify on the waiter.
+         *
+         * @return A view to the message queue stored inside this `Topic`.
+         *
+         * The cursor only observes messages sent after this call.
+         */
         Cursor<T> attach(const std::shared_ptr<Waiter>& waiter, Slot slot)
         {
             auto next_sequence = std::uint64_t{};
@@ -86,7 +108,7 @@ namespace roslike
                 closed        = m_state->closed;
 
                 if (!closed) {
-                    m_state->listeners.emplace_back(waiter, slot);
+                    m_state->notifiers.emplace_back(waiter, slot);
                 }
             }
 
@@ -97,34 +119,47 @@ namespace roslike
             return Cursor{ m_state, next_sequence };
         }
 
+        /**
+         * @brief Detach a waiter with specified slot from notify list.
+         *
+         * @param waiter Waiter instance to be removed.
+         * @param slot The slot of the waiter to be removed.
+         */
         void detach(const Waiter& waiter, Slot slot)
         {
             auto lock = std::scoped_lock{ m_state->mutex };
-
-            std::erase_if(m_state->listeners, [&](const Listener& l) {
-                return l.waiter.lock().get() == &waiter && l.slot == slot;
+            std::erase_if(m_state->notifiers, [&](const Notifier& n) {
+                if (auto pinned = n.pin(); pinned) {
+                    return pinned->same(waiter, slot);
+                }
+                return true;
             });
         }
 
     private:
-        std::vector<Target> collect_targets(std::scoped_lock<std::mutex>&)
+        /**
+         * @brief Collect dead notifiers and pin lived ones.
+         *
+         * @return List of live notifiers.
+         */
+        std::vector<PinnedNotifier> collect_notifiers(std::scoped_lock<std::mutex>&)
         {
-            auto targets = std::vector<Target>{};
-            std::erase_if(m_state->listeners, [&](const Listener& listener) {
-                if (auto waiter = listener.waiter.lock(); !waiter) {
+            auto targets = std::vector<PinnedNotifier>{};
+            std::erase_if(m_state->notifiers, [&](const Notifier& n) {
+                if (auto pinned = n.pin(); !pinned) {
                     return true;
                 } else {
-                    targets.emplace_back(std::move(waiter), listener.slot);
+                    targets.push_back(std::move(*pinned));
                     return false;
                 }
             });
             return targets;
         }
 
-        void notify_all(std::span<const Target> targets)
+        void notify_all(std::span<const PinnedNotifier> notifiers)
         {
-            for (const auto& [waiter, slot] : targets) {
-                waiter->notify(slot);
+            for (const auto& notifier : notifiers) {
+                notifier.notify();
             }
         }
 

@@ -23,9 +23,15 @@ namespace roslike::util::detail
 
 namespace roslike::util
 {
+    /**
+     * @brief Get the first type from a variadic parameter.
+     */
     template <typename... Ts>
     using GetFront = detail::FrontTraits<Ts...>::Type;
 
+    /**
+     * @brief Use the types inside a `SrcTup` as parameters of `TargetTmpl`.
+     */
     template <typename SrcTup, template <typename...> typename TargetTmpl>
     using BindTupTo = detail::TupTraits<SrcTup, TargetTmpl>::Bound;
 }

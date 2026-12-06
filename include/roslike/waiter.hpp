@@ -10,6 +10,9 @@
 
 namespace roslike
 {
+    /**
+     * @brief Represent a unique position in a `Waiter` that can be notified.
+     */
     class Slot
     {
     public:
@@ -32,13 +35,23 @@ namespace roslike
         std::size_t m_index;
     };
 
+    /**
+     * @brief A pollable notification mechanism for messages.
+     *
+     * This class is used in tandem with `Topic` to able to notify subscribers about messages being published.
+     * A waiter can wait on multiple `Topic`s with Each `Topic` get their own `Slot` on the waiter. The number
+     * of slots a `Waiter` have can be increased after construction.
+     */
     class Waiter
     {
     public:
+        /**
+         * @brief Create a new waiter with zero slot.
+         */
         Waiter() = default;
 
         /**
-         * @brief Create a new Waiter for `slot_count` of slots from the get-go.
+         * @brief Create a new waiter with `slot_count` number of slots from the get-go.
          *
          * @param slot_count Number of slots to be created for the Waiter.
          */
@@ -47,6 +60,11 @@ namespace roslike
         {
         }
 
+        /**
+         * @brief Create a new waiter slot.
+         *
+         * @return A newly created slot.
+         */
         Slot add_slot()
         {
             auto lock = std::scoped_lock{ m_mutex };
@@ -54,9 +72,15 @@ namespace roslike
             return Slot{ m_queued_slots.size() - 1 };
         }
 
-        /// Notify is deduplicated for the same slot, thus there may more data queued than what appears. The
-        /// consumer of the associated channel to this waiter should notify the waiter if there are data
-        /// remains in its queue.
+        /**
+         * @brief Notify the waiter to wake up any user that waits via `wait()` on this instance.
+         *
+         * @param slot The slot to be notified of the wake up.
+         *
+         * Notify is deduplicated for the same slot, thus there may more data queued than what appears. The
+         * consumer of the associated channel to this waiter should notify the waiter if there are data
+         * remains in its queue.
+         */
         void notify(Slot slot)
         {
             if (slot.index() >= m_queued_slots.size()) {
@@ -75,7 +99,13 @@ namespace roslike
             m_signal.notify_one();
         }
 
-        // nullopt: stop requested. Single waiting thread.
+        /**
+         * @brief Block the calling thread to wait for any notification to arrive for this waiter.
+         *
+         * @param st Token for cooperative cancellation.
+         *
+         * @return Slot that got notified or `std::nullopt` when stop is requested.
+         */
         std::optional<Slot> wait(std::stop_token st)
         {
             auto lock = std::unique_lock{ m_mutex };
@@ -85,7 +115,11 @@ namespace roslike
             return take_front(lock);
         }
 
-        // nullopt: nothing pending right now.
+        /**
+         * @brief Try to get a new pending notified slot if any.
+         *
+         * @return Slot that got notified or `std::nullopt` when there isn't any.
+         */
         std::optional<Slot> try_take()
         {
             auto lock = std::unique_lock{ m_mutex };

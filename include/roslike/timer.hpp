@@ -7,10 +7,20 @@
 
 namespace roslike
 {
+    /**
+     * @brief Cancellable timer.
+     */
     class Timer
     {
     public:
-        /// Returns true if the full duration elapsed, false if stop was requested.
+        /**
+         * @brief Sleep for period of time or until stop is requested.
+         *
+         * @param duration The duration of the sleep.
+         * @param stop_token Cooperative cancellation token.
+         *
+         * @return True if the full duration elapsed, false if stop is requested.
+         */
         template <typename Rep, typename Period>
         [[nodiscard]] bool sleep_for(std::chrono::duration<Rep, Period> duration, std::stop_token stop_token)
         {
@@ -19,7 +29,14 @@ namespace roslike
             return !stop_token.stop_requested();
         }
 
-        /// Returns true if the deadline was reached, false if stop was requested.
+        /**
+         * @brief Sleep until the deadline is reached or until stop is requested.
+         *
+         * @param deadline The time at which the timer should end.
+         * @param stop_token Cooperative cancellation token.
+         *
+         * @return True if the deadline was reached, false if stop is requested.
+         */
         template <typename Clock, typename Duration>
         [[nodiscard]] bool sleep_until(
             std::chrono::time_point<Clock, Duration> deadline,

@@ -43,7 +43,6 @@ public:
         auto deadline = std::chrono::steady_clock::now();
 
         while (not token.stop_requested()) {
-
             m_pub.publish(msg::A{ .value = counter });
 
             if (counter % 3 == 0) {
@@ -163,8 +162,6 @@ public:
     }
 
 private:
-    rl::Sub<msg::A, msg::B, msg::C> m_sub;
-
     void handle(const msg::A& a)
     {
         std::println("Baz A: {}", a.value);    //
@@ -179,6 +176,8 @@ private:
     {
         std::println("Baz C: {}", c.string);    //
     }
+
+    rl::Sub<msg::A, msg::B, msg::C> m_sub;
 };
 
 static std::stop_source stop_source{};
