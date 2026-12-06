@@ -5,6 +5,7 @@
 #include <deque>
 #include <mutex>
 #include <optional>
+#include <stdexcept>
 #include <stop_token>
 #include <vector>
 
@@ -83,12 +84,13 @@ namespace roslike
          */
         void notify(Slot slot)
         {
-            if (slot.index() >= m_queued_slots.size()) {
-                throw std::runtime_error{ "slot index exceed available slots of this Waiter" };
-            }
-
             {
                 auto lock = std::scoped_lock{ m_mutex };
+
+                if (slot.index() >= m_queued_slots.size()) {
+                    throw std::runtime_error{ "slot index exceed available slots of this Waiter" };
+                }
+
                 if (m_queued_slots[slot.index()]) {
                     return;
                 }
