@@ -54,14 +54,13 @@ namespace roslike
         {
             auto publish = [&]<std::size_t I> {
                 if (msg.index() == I) {
-                    std::get<I>(m_topics).send(std::move(std::get<I>(msg)));
-                    return 1;
+                    return std::get<I>(m_topics).send(std::move(std::get<I>(msg)));
                 };
-                return 0;
+                return false;
             };
 
             auto handler = [&]<std::size_t... Is>(std::index_sequence<Is...>) {
-                return (publish.template operator()<Is>() + ...);
+                return (publish.template operator()<Is>() or ...);
             };
 
             return handler(std::index_sequence_for<Ts...>{}) != 0;
