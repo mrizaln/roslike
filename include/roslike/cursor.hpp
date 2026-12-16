@@ -1,10 +1,10 @@
 #pragma once
 
 #include "roslike/msg.hpp"
+#include "roslike/state.hpp"
+#include "roslike/waiter.hpp"
 
 #include <cstdint>
-#include <memory>
-#include <mutex>
 #include <optional>
 
 namespace roslike
@@ -27,12 +27,19 @@ namespace roslike
          * @param waiter The waiter to be notified when there are more than one message pending.
          * @param slot The slot to be notified in the waiter.
          *
-         * @return A `Recv` object containing message from publisher or `std::nullopt` when there is no
-         * message or message dropped.
+         * @return A `Recv` object containing message from publisher or close notification, or `std::nullopt`
+         * when there is nothing to read.
          *
-         * A dropped message can happen when the subscriber is not polling for messages fast enough, thus
-         * hints/notifications for waiter became stale as the message the notification was for has been out
-         * from the queue.
+         * `std::nullopt` is not an error. It means the hint that led here was stale: a hint announces "this
+         * cursor may have something", not "this cursor has exactly one message". `Topic::send()` and
+         * `Topic::close()` notify while holding the topic lock, so a hint is only queued while an unread
+         * message or a pending close event exists, and a cursor has a single consumer. The one way a hint
+         * can still be stale is slot reuse: when a `Waiter` hands a slot to a new cursor (as `Dispatcher`
+         * does after unsubscribing), a hint queued for the previous owner can reach the new cursor, which
+         * has nothing to read yet. Callers treat `std::nullopt` as "ignore this hint and wait again".
+         *
+         * A subscriber that falls behind does not produce `std::nullopt`. The cursor skips to the oldest
+         * retained message and reports the skipped count in `recv::Message::missed_count`.
          */
         std::optional<Recv<T>> try_receive(Waiter& waiter, Slot slot)
         {

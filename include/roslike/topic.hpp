@@ -6,8 +6,6 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
-#include <span>
-#include <vector>
 
 namespace roslike
 {
@@ -44,20 +42,15 @@ namespace roslike
          */
         void close() override
         {
-            auto notifiers = std::vector<PinnedNotifier>{};
-
-            {
-                auto lock = std::scoped_lock{ m_state->mutex };
-                if (m_state->closed) {
-                    return;
-                }
-
-                m_state->closed = true;
-                notifiers       = collect_notifiers(lock);
-                m_state->notifiers.clear();
+            auto lock = std::scoped_lock{ m_state->mutex };
+            if (m_state->closed) {
+                return;
             }
 
-            notify_all(notifiers);
+            m_state->closed = true;
+            notify_all(lock);
+
+            m_state->notifiers.clear();
         }
 
         /**
@@ -69,21 +62,17 @@ namespace roslike
          */
         bool send(T&& data)
         {
-            auto message   = std::make_shared<const T>(std::move(data));
-            auto notifiers = std::vector<PinnedNotifier>{};
+            auto message = std::make_shared<const T>(std::move(data));
+            auto lock    = std::scoped_lock{ m_state->mutex };
 
-            {
-                auto lock = std::scoped_lock{ m_state->mutex };
-                if (m_state->closed) {
-                    return false;
-                }
-
-                m_state->buf.push_back(std::move(message));
-                ++m_state->sent_count;
-                notifiers = collect_notifiers(lock);
+            if (m_state->closed) {
+                return false;
             }
 
-            notify_all(notifiers);
+            m_state->buf.push_back(std::move(message));
+            ++m_state->sent_count;
+
+            notify_all(lock);
             return true;
         }
 
@@ -107,7 +96,7 @@ namespace roslike
                 next_sequence = m_state->sent_count;
                 closed        = m_state->closed;
 
-                if (!closed) {
+                if (not closed) {
                     m_state->notifiers.emplace_back(waiter, slot);
                 }
             }
@@ -128,42 +117,20 @@ namespace roslike
         void detach(const Waiter& waiter, Slot slot)
         {
             auto lock = std::scoped_lock{ m_state->mutex };
-            std::erase_if(m_state->notifiers, [&](const Notifier& n) {
-                if (auto pinned = n.pin(); pinned) {
-                    return pinned->same(waiter, slot);
-                }
-                return true;
-            });
+            std::erase_if(m_state->notifiers, [&](const Notifier& n) { return n.is_same(waiter, slot); });
         }
 
     private:
         /**
-         * @brief Collect dead notifiers and pin lived ones.
+         * @brief Notify all subscribers.
          *
-         * @return List of live notifiers.
+         * Notify under lock so that no stale notifications.
          */
-        std::vector<PinnedNotifier> collect_notifiers(std::scoped_lock<std::mutex>&)
+        void notify_all(std::scoped_lock<std::mutex>&)
         {
-            auto targets = std::vector<PinnedNotifier>{};
-            std::erase_if(m_state->notifiers, [&](const Notifier& n) {
-                if (auto pinned = n.pin(); !pinned) {
-                    return true;
-                } else {
-                    targets.push_back(std::move(*pinned));
-                    return false;
-                }
-            });
-            return targets;
+            std::erase_if(m_state->notifiers, [](const Notifier& n) { return not n.try_notify(); });
         }
 
-        void notify_all(std::span<const PinnedNotifier> notifiers)
-        {
-            for (const auto& notifier : notifiers) {
-                notifier.notify();
-            }
-        }
-
-    private:
         std::shared_ptr<State<T>> m_state;
     };
 }

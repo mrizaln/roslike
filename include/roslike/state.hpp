@@ -12,43 +12,6 @@
 namespace roslike
 {
     /**
-     * @brief Like `Notifier`, but it owns a shared reference to a `Waiter`.
-     */
-    class PinnedNotifier
-    {
-    public:
-        friend class Notifier;
-
-        /**
-         * @brief Send notification to waiter.
-         */
-        void notify() const { m_waiter->notify(m_slot); }
-
-        /**
-         * @brief Check whether current instance has the same waiter and slot.
-         *
-         * @param waiter Waiter reference to be checked for reference equality.
-         * @param slot The slot of the waiter to be checked.
-         *
-         * @return True when the instance has the same waiter and slot.
-         */
-        bool same(const Waiter& waiter, Slot slot) const
-        {
-            return m_waiter.get() == &waiter and m_slot == slot;
-        }
-
-    private:
-        PinnedNotifier(std::shared_ptr<Waiter> waiter, Slot slot)
-            : m_waiter{ std::move(waiter) }
-            , m_slot{ slot }
-        {
-        }
-
-        std::shared_ptr<Waiter> m_waiter;
-        Slot                    m_slot;
-    };
-
-    /**
      * @brief Convenience class for grouping a notify target with its slot.
      *
      * This class is created to prevent mixing between unrelated `Waiter`s and `Slot`s. This class store a
@@ -64,17 +27,31 @@ namespace roslike
         }
 
         /**
-         * @brief Create a new owning `Notifier`.
+         * @brief Send notification to waiter.
          *
-         * @return A `PinnedNotifier` when the shared pointer pointed by this instance is still alive, else
-         * `std::nullopt`.
+         * @return True when waiter still exist, false otherwise.
          */
-        std::optional<PinnedNotifier> pin() const
+        bool try_notify() const
         {
             if (auto waiter = m_waiter.lock(); waiter) {
-                return PinnedNotifier{ std::move(waiter), m_slot };
+                waiter->notify(m_slot);
+                return true;
             }
-            return std::nullopt;
+            return false;
+        }
+
+        /**
+         * @brief Check whether current instance has the same waiter and slot.
+         *
+         * @param waiter Waiter reference to be checked for reference equality.
+         * @param slot The slot of the waiter to be checked.
+         *
+         * @return True when the instance has the same waiter and slot.
+         */
+        bool is_same(const Waiter& waiter, Slot slot) const
+        {
+            auto locked = m_waiter.lock();
+            return locked.get() == &waiter and m_slot == slot;
         }
 
     private:
