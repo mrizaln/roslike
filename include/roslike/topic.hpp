@@ -22,9 +22,11 @@ namespace roslike
      * The purpose of Topic is to be a center piece of communication between multiple users that want to
      * exchange messages without knowing each other. It maintains a list of listeners that will be notified
      * whenever a publisher publishes a message of T.
+     *
+     * `Topic` is a copyable handle to one channel, with each share the ownership of it.
      */
-    template <typename T>
-    class Topic : public TopicBase
+    template <Msg T>
+    class Topic final : public TopicBase
     {
     public:
         /**

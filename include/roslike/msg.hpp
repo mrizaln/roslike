@@ -1,18 +1,26 @@
 #pragma once
 
-#include "roslike/state.hpp"
-
+#include <concepts>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <variant>
 
 namespace roslike
 {
+    /// All messages being used in the library must conform to this concept.
+    template <typename T>
+    concept Msg = std::move_constructible<T>;
+
+    /// Messages are shared from publisher to subscribers as immutable shared message.
+    template <Msg T>
+    using SharedMsg = std::shared_ptr<const T>;
+
     namespace recv
     {
         // clang-format off
         template <typename T>
-        struct Message { typename State<T>::Msg message; std::uint64_t missed_count = 0; };
+        struct Message { SharedMsg<T> message; std::uint64_t missed_count = 0; };
         struct Closed  { };
         // clang-format on
     };
@@ -25,8 +33,8 @@ namespace roslike
      * - Message state, which contains the message itself and the number of messages dropped from the queue
      *   between the last message received and current message.
      */
-    template <typename T>
-    struct Recv
+    template <Msg T>
+    struct [[nodiscard]] Recv
     {
         using Status = std::variant<recv::Message<T>, recv::Closed>;
 
@@ -64,8 +72,8 @@ namespace roslike
     /**
      * @brief Collection of `Recv` for multiple kind of messages.
      */
-    template <typename... Ts>
-    struct MultiRecv
+    template <Msg... Ts>
+    struct [[nodiscard]] MultiRecv
     {
         template <typename V>
         decltype(auto) visit(V&& visitor)

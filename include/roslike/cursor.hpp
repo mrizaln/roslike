@@ -16,8 +16,12 @@ namespace roslike
      * anything about whether a message is newly published or not. It only knows what message to read then
      * advance itself. If the cursor were to fall behind the message queue it will readjust itself and report
      * the amount of readjustment as dropped messages.
+     *
+     * Like `Topic`, `Cursor` also points to one channel, each `Topic` and `Cursor` that points to the same
+     * channel share the ownership. But, each cursor might point to different queue index in the shared
+     * channel.
      */
-    template <typename T>
+    template <Msg T>
     class Cursor
     {
     public:
@@ -88,7 +92,7 @@ namespace roslike
         }
 
     private:
-        template <typename>
+        template <Msg>
         friend class Topic;
 
         Cursor(std::shared_ptr<State<T>> state, std::uint64_t next_msg)

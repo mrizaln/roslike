@@ -65,9 +65,9 @@ namespace roslike
          * @tparam Ts The message the user wants to publish.
          * @return A new `Pub` instance for publishing interface of said `Topic`.
          *
-         * This function will automatically create a new topic if there is not exists already.
+         * This function will automatically create a new topic if it does not exist already.
          */
-        template <typename... Ts>
+        template <Msg... Ts>
         Pub<Ts...> create_pub()
         {
             return Pub{ find_or_create_topic<Ts>()... };
@@ -79,9 +79,9 @@ namespace roslike
          * @tparam Ts The message the user wants to subscribe.
          * @return A new `Sub` instance for subscribing interface of said `Topic`.
          *
-         * This function will automatically create a new topic if there is not exists already.
+         * This function will automatically create a new topic if it does not exist already.
          */
-        template <typename... Ts>
+        template <Msg... Ts>
         Sub<Ts...> create_sub()
         {
             return Sub{ find_or_create_topic<Ts>()... };
@@ -140,7 +140,7 @@ namespace roslike
     private:
         using TopicsTable = std::unordered_map<std::type_index, std::unique_ptr<TopicBase>>;
 
-        template <typename T>
+        template <Msg T>
         Topic<T>& find_or_create_topic()
         {
             auto lock = std::scoped_lock{ m_topics_mutex };

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "roslike/msg.hpp"
+
 #include <condition_variable>
 #include <cstddef>
 #include <deque>
@@ -17,7 +19,7 @@ namespace roslike
     class Slot
     {
     public:
-        template <typename... Ts>
+        template <Msg... Ts>
             requires (sizeof...(Ts) > 0)
         friend class Sub;
 

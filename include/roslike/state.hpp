@@ -1,5 +1,6 @@
 #pragma once
 
+#include "roslike/msg.hpp"
 #include "roslike/waiter.hpp"
 
 #include <circbuf/circbuf.hpp>
@@ -66,10 +67,10 @@ namespace roslike
      * channel between publishers and subscribers. The message queue is implemented as a ring buffer with a
      * capacity specified one time at construction.
      */
-    template <typename T>
+    template <Msg T>
     struct State
     {
-        using Msg = std::shared_ptr<const T>;
+        using Buf = circbuf::CircBuf<SharedMsg<T>>;
 
         /**
          * @brief Create a new shared state.
@@ -88,7 +89,7 @@ namespace roslike
         }
 
         std::mutex            mutex;
-        circbuf::CircBuf<Msg> buf;
+        Buf                   buf;
         std::uint64_t         sent_count = 0;    // this count is used to syncrhonize cursor
         bool                  closed     = false;
         std::vector<Notifier> notifiers;

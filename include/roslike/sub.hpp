@@ -12,7 +12,7 @@ namespace roslike
      *
      * The parameter tpyes of this template must be unique and contain 1 or more types.
      */
-    template <typename... Ts>
+    template <Msg... Ts>
         requires (sizeof...(Ts) > 0)
     class Sub
     {
@@ -29,13 +29,30 @@ namespace roslike
         {
         }
 
+        Sub(Sub&&)            = default;
+        Sub& operator=(Sub&&) = default;
+
+        /**
+         * The semantics of making a copy of `Sub` is not entirely clear. `Sub`, semantically only makes
+         * sense to be owned by one consumer, thus a default copy behavior is violating that contract. But,
+         * a proper copy operation is expensive as the operation needs to create a new `Waiter` and `Cursor`s
+         * and then attach the new `Waiter`'s slots to each `Topic` being `Sub`-ed. Allowing that in an
+         * inncocent looking syntax is not acceptable.
+         *
+         * Instead of copying, create a new `Sub` from `Registry` instead, using `Registry::create_sub()`
+         * function.
+         */
+
+        Sub(const Sub&)            = delete;
+        Sub& operator=(const Sub&) = delete;
+
         /**
          * @brief Block the thread of the caller to wait for new message.
          *
          * @param stop_token Token for cooperative cancellation.
          *
-         * @return A `Recv` object containing message from publisher, or `std::nullopt` when stop is
-         * requested.
+         * @return A `Recv` object containing message from publisher or close notification, or `std::nullopt`
+         * when stop is requested.
          */
         std::optional<Recv<util::GetFront<Ts...>>> wait(std::stop_token stop_token)
             requires (sizeof...(Ts) == 1)
@@ -49,12 +66,12 @@ namespace roslike
         }
 
         /**
-         * @brief Try getting a new pending message from `Topic` queue if any.
+         * @brief Try getting a new pending message from `Topic` queue if any without blocking the thread.
          *
-         * @return A `Recv` object containing message from publisher or `std::nullopt` when there is no
-         * message yet.
+         * @return A `Recv` object containing message from publisher or close notification, or `std::nullopt`
+         * when there is no message yet.
          */
-        std::optional<Recv<util::GetFront<Ts...>>> try_receive()
+        [[nodiscard]] std::optional<Recv<util::GetFront<Ts...>>> try_receive()
             requires (sizeof...(Ts) == 1)
         {
             // hint from waiter may be stale (empty, already consumed), thus the while loop
@@ -74,7 +91,7 @@ namespace roslike
          * @return A `MultiRecv` object containing message from publisher, or `std::nullopt` when stop is
          * requested.
          */
-        std::optional<MultiRecv<Ts...>> wait(std::stop_token stop_token)
+        [[nodiscard]] std::optional<MultiRecv<Ts...>> wait(std::stop_token stop_token)
             requires (sizeof...(Ts) > 1)
         {
             while (const auto slot = m_waiter->wait(stop_token)) {
@@ -91,7 +108,7 @@ namespace roslike
          * @return A `MultiRecv` object containing message from publisher or `std::nullopt` when there is no
          * message yet.
          */
-        std::optional<MultiRecv<Ts...>> try_receive()
+        [[nodiscard]] std::optional<MultiRecv<Ts...>> try_receive()
             requires (sizeof...(Ts) > 1)
         {
             // hint from waiter may be stale (empty, already consumed), thus the while loop
