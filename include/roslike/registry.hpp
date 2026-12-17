@@ -1,5 +1,6 @@
 #pragma once
 
+#include "roslike/dispatcher.hpp"
 #include "roslike/pub.hpp"
 #include "roslike/sub.hpp"
 #include "roslike/util.hpp"
@@ -11,19 +12,13 @@
 
 namespace roslike
 {
-    // TODO: maybe RAII? -> auto unsubscribe
-    struct CallbackHandle
-    {
-        std::size_t id;
-    };
-
     /**
      * @brief The main orchestrator of one ROS-like system.
      *
-     * This class has two functions:
+     * This class has three functions:
      * - Store `Topic`s for user to publish and/or subscribe message, long-term.
      * - Dispatcher for callback-style subscribers (not yet implemented).
-     * - Service for one time event notification.
+     * - Service for one time event notification (not yet implemented).
      *
      * Most of the machinery of the ROS-like system is contained within `Topic`. It stores queue for messages
      * and maintain a channel between the receiving end of `Sub` and sending end of `Pub`.
@@ -45,12 +40,16 @@ namespace roslike
         Registry(std::size_t queue_capacity = default_queue_capacity)
             : m_queue_capacity{ queue_capacity }
         {
+            if (queue_capacity == 0) {
+                throw std::runtime_error{ "queue capacity can't be zero" };
+            }
         }
 
         /**
-         * @brief Destroys the registry.
+         * @brief Close every topic, then drain and stop the dispatcher thread.
          *
-         * In the process of destroying the registry, all topics contained within will be destroyed.
+         * `Pub`s created from this registry return false from `publish` afterwards. `Sub`s and callback
+         * subscriptions both drain their pending messages and then receive `Closed`.
          */
         ~Registry()
         {
@@ -58,6 +57,12 @@ namespace roslike
                 topic->close();
             }
         }
+
+        Registry(Registry&&)            = delete;
+        Registry& operator=(Registry&&) = delete;
+
+        Registry(const Registry&)            = delete;
+        Registry& operator=(const Registry&) = delete;
 
         /**
          * @brief Create a new publisher interface for a `Topic` that publishes messages of Ts.
@@ -125,16 +130,30 @@ namespace roslike
             return handler(std::make_index_sequence<std::tuple_size_v<Tup>>{});
         }
 
-        template <typename T, typename Fn>
+        /**
+         * @brief Register a callback to be invoked on the registry's dispatcher thread for each message of T.
+         *
+         * @param fn Callable taking `Recv<T>`. It runs on the dispatcher thread, so it must not block: one
+         * thread serves every callback in the registry. A throwing callback terminates the program.
+         *
+         * @return The registration handle. Destroying it unsubscribes, and the destructor returns only after
+         * the callback is guaranteed not to be running. It is safe to destroy it from inside the callback
+         * itself.
+         *
+         * Callbacks observe the same shutdown sequence as a `Sub`: when the registry is destroyed, its topics
+         * are closed, the dispatcher delivers every message still pending for the callback, then `Closed`
+         * once, and only then does the dispatcher thread exit. `~Registry` blocks until that is done, so a
+         * callback that blocks also blocks shutdown.
+         *
+         * A subscription that outlives the registry is inert: it receives nothing, and destroying it does
+         * nothing.
+         */
+        template <Msg T, typename Fn>
             requires std::invocable<Fn, Recv<T>>
-        CallbackHandle subscribe(Fn&& fn)
+        SubToken subscribe(Fn&& fn)
         {
-            // TODO: impl
-        }
-
-        void unsubscribe(CallbackHandle token)
-        {
-            // TODO: impl
+            auto& topic = find_or_create_topic<T>();
+            return m_dispatcher->subscribe(topic, std::forward<Fn>(fn));
         }
 
     private:
@@ -159,6 +178,7 @@ namespace roslike
         std::mutex  m_topics_mutex;
         TopicsTable m_topics;
 
-        // TODO: how's the callback table and waiter?
+        std::shared_ptr<Dispatcher> m_dispatcher;
+        std::jthread                m_dispatcher_thread;
     };
 }
