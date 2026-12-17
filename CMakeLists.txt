@@ -27,3 +27,8 @@ set_target_properties(roslike PROPERTIES CXX_EXTENSIONS OFF)
 if(ROSLIKE_BUILD_EXAMPLES)
   add_subdirectory(example)
 endif()
+
+if(ROSLIKE_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(test)
+endif()
