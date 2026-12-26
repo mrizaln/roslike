@@ -11,6 +11,9 @@ namespace roslike
      * @brief Subscriber interface of a `Topic` of message Ts.
      *
      * The parameter tpyes of this template must be unique and contain 1 or more types.
+     *
+     * The instance will be put on an inactive state if it is moved-from. At that point, the instance is
+     * unusable.
      */
     template <Msg... Ts>
         requires (sizeof...(Ts) > 0) and meta::Uniq<Ts...>
@@ -53,10 +56,16 @@ namespace roslike
          *
          * @return A `Recv` object containing message from publisher or close notification, or `std::nullopt`
          * when stop is requested.
+         *
+         * @throw When the instance is inactive.
          */
         std::optional<Recv<meta::GetFront<Ts...>>> wait(std::stop_token stop_token)
             requires (sizeof...(Ts) == 1)
         {
+            if (not active()) {
+                throw std::runtime_error{ "Sub is inactive" };
+            }
+
             while (const auto slot = m_waiter->wait(stop_token)) {
                 if (auto msg = poll(*slot, std::index_sequence_for<Ts...>{})) {
                     return std::move(std::get<0>(std::move(msg).value().variant));
@@ -70,10 +79,16 @@ namespace roslike
          *
          * @return A `Recv` object containing message from publisher or close notification, or `std::nullopt`
          * when there is no message yet.
+         *
+         * @throw When the instance is inactive.
          */
         [[nodiscard]] std::optional<Recv<meta::GetFront<Ts...>>> try_receive()
             requires (sizeof...(Ts) == 1)
         {
+            if (not active()) {
+                throw std::runtime_error{ "Sub is inactive" };
+            }
+
             // hint from waiter may be stale (empty, already consumed), thus the while loop
             while (const auto slot = m_waiter->try_take()) {
                 if (auto msg = poll(*slot, std::index_sequence_for<Ts...>{})) {
@@ -90,10 +105,16 @@ namespace roslike
          *
          * @return A `MultiRecv` object containing message from publisher, or `std::nullopt` when stop is
          * requested.
+         *
+         * @throw When the instance is inactive.
          */
         [[nodiscard]] std::optional<MultiRecv<Ts...>> wait(std::stop_token stop_token)
             requires (sizeof...(Ts) > 1)
         {
+            if (not active()) {
+                throw std::runtime_error{ "Sub is inactive" };
+            }
+
             while (const auto slot = m_waiter->wait(stop_token)) {
                 if (auto msg = poll(*slot, std::index_sequence_for<Ts...>{})) {
                     return msg;
@@ -107,10 +128,16 @@ namespace roslike
          *
          * @return A `MultiRecv` object containing message from publisher or `std::nullopt` when there is no
          * message yet.
+         *
+         * @throw When the instance is inactive.
          */
         [[nodiscard]] std::optional<MultiRecv<Ts...>> try_receive()
             requires (sizeof...(Ts) > 1)
         {
+            if (not active()) {
+                throw std::runtime_error{ "Sub is inactive" };
+            }
+
             // hint from waiter may be stale (empty, already consumed), thus the while loop
             while (const auto slot = m_waiter->try_take()) {
                 if (auto msg = poll(*slot, std::index_sequence_for<Ts...>{})) {
@@ -119,6 +146,8 @@ namespace roslike
             }
             return std::nullopt;
         }
+
+        [[nodiscard]] bool active() const { return m_waiter != nullptr; }
 
     private:
         using Cursors = std::tuple<Cursor<Ts>...>;

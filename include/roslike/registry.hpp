@@ -1,9 +1,9 @@
 #pragma once
 
 #include "roslike/dispatcher.hpp"
+#include "roslike/meta.hpp"
 #include "roslike/pub.hpp"
 #include "roslike/sub.hpp"
-#include "roslike/meta.hpp"
 
 #include <cstddef>
 #include <memory>
@@ -168,7 +168,7 @@ namespace roslike
 
             auto found = m_topics.find(typeid(T));
             if (found == m_topics.end()) {
-                auto topic   = std::make_unique<Topic<T>>(m_queue_capacity);
+                auto topic   = std::unique_ptr<Topic<T>>{ new Topic<T>{ m_queue_capacity } };
                 auto [it, _] = m_topics.emplace(typeid(T), std::move(topic));
                 found        = it;
             }

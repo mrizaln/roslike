@@ -26,7 +26,7 @@ namespace roslike
 
         ~SubToken();
 
-        bool expired() const { return m_dispatcher.expired(); }
+        bool active() const noexcept { return not m_dispatcher.expired(); }
 
     private:
         SubToken(const std::shared_ptr<Dispatcher>& dispatcher, Slot slot)

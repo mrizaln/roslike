@@ -24,26 +24,26 @@ namespace roslike
      * whenever a publisher publishes a message of T.
      *
      * `Topic` is a copyable handle to one channel, with each share the ownership of it.
+     *
+     * `Topic` is put into inactive state when moved-from, on which the instance is unusable.
      */
     template <Msg T>
     class Topic final : public TopicBase
     {
     public:
-        /**
-         * @brief Create a new `Topic` with specified queue capacity.
-         *
-         * @param ringbuf_capacity Maximum number of backlog for messages to be sent to subscribers.
-         */
-        Topic(std::size_t ringbuf_capacity)
-            : m_state{ std::make_shared<State<T>>(ringbuf_capacity) }
-        {
-        }
+        friend class Registry;
 
         /**
          * @brief Close the channel for this `Topic`.
+         *
+         * Close will do nothing on an inactive `Topic`.
          */
         void close() override
         {
+            if (not active()) {
+                return;
+            }
+
             auto lock = std::scoped_lock{ m_state->mutex };
             if (m_state->closed) {
                 return;
@@ -61,9 +61,15 @@ namespace roslike
          * @param data The message to be queued.
          *
          * @return False when channel closed, true otherwise.
+         *
+         * @throw When the instance is inactive.
          */
         bool send(T&& data)
         {
+            if (not active()) {
+                throw std::runtime_error{ "Topic is inactive" };
+            }
+
             auto message = std::make_shared<const T>(std::move(data));
             auto lock    = std::scoped_lock{ m_state->mutex };
 
@@ -86,10 +92,16 @@ namespace roslike
          *
          * @return A view to the message queue stored inside this `Topic`.
          *
+         * @throw When the instance is inactive.
+         *
          * The cursor only observes messages sent after this call.
          */
         Cursor<T> attach(const std::shared_ptr<Waiter>& waiter, Slot slot)
         {
+            if (not active()) {
+                throw std::runtime_error{ "Topic is inactive" };
+            }
+
             auto next_sequence = std::uint64_t{};
             auto closed        = false;
 
@@ -115,14 +127,32 @@ namespace roslike
          *
          * @param waiter Waiter instance to be removed.
          * @param slot The slot of the waiter to be removed.
+         *
+         * @throw When the instance is inactive.
          */
         void detach(const Waiter& waiter, Slot slot)
         {
+            if (not active()) {
+                throw std::runtime_error{ "Topic is inactive" };
+            }
+
             auto lock = std::scoped_lock{ m_state->mutex };
             std::erase_if(m_state->notifiers, [&](const Notifier& n) { return n.is_same(waiter, slot); });
         }
 
+        [[nodiscard]] bool active() const { return m_state != nullptr; }
+
     private:
+        /**
+         * @brief Create a new `Topic` with specified queue capacity.
+         *
+         * @param ringbuf_capacity Maximum number of backlog for messages to be sent to subscribers.
+         */
+        Topic(std::size_t ringbuf_capacity)
+            : m_state{ std::make_shared<State<T>>(ringbuf_capacity) }
+        {
+        }
+
         /**
          * @brief Notify all subscribers.
          *
