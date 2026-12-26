@@ -21,7 +21,7 @@ namespace roslike
     {
         // clang-format off
         template <typename T>
-        struct Message { SharedMsg<T> message; std::uint64_t missed_count = 0; };
+        struct Message { SharedMsg<T> content; std::uint64_t missed_count = 0; };
         struct Closed  { };
         // clang-format on
     };
@@ -55,6 +55,22 @@ namespace roslike
             return std::nullopt;
         }
 
+        recv::Message<T> unwrap_msg()
+        {
+            if (auto ptr = std::get_if<recv::Message<T>>(&status); ptr) {
+                return *ptr;
+            }
+            throw std::runtime_error{ "roslike::Recv: not a Message" };
+        }
+
+        recv::Message<T> unwrap_msg() const
+        {
+            if (auto ptr = std::get_if<recv::Message<T>>(&status); ptr) {
+                return *ptr;
+            }
+            throw std::runtime_error{ "roslike::Recv: not a Message" };
+        }
+
         template <typename V>
         decltype(auto) visit(V&& visitor)
         {
@@ -66,6 +82,8 @@ namespace roslike
         {
             return std::visit(std::forward<V>(visitor), status);
         }
+
+        [[nodiscard]] bool is_msg() const { return std::holds_alternative<recv::Message<T>>(status); }
 
         Status status = recv::Closed{};
     };

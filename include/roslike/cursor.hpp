@@ -75,7 +75,7 @@ namespace roslike
                 ++m_next_seq;
 
                 result.emplace(Recv<T>{ recv::Message<T>{
-                    .message      = m_state->buf.at(off),
+                    .content      = m_state->buf.at(off),
                     .missed_count = missed_count,
                 } });
 

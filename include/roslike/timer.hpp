@@ -26,7 +26,7 @@ namespace roslike
         {
             auto lock = std::unique_lock{ m_mutex };
             m_wakeup.wait_for(lock, stop_token, duration, [] { return false; });
-            return !stop_token.stop_requested();
+            return not stop_token.stop_requested();
         }
 
         /**
@@ -45,7 +45,7 @@ namespace roslike
         {
             auto lock = std::unique_lock{ m_mutex };
             m_wakeup.wait_until(lock, stop_token, deadline, [] { return false; });
-            return !stop_token.stop_requested();
+            return not stop_token.stop_requested();
         }
 
     private:

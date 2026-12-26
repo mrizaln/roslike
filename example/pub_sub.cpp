@@ -43,10 +43,14 @@ public:
         auto deadline = std::chrono::steady_clock::now();
 
         while (not token.stop_requested()) {
-            m_pub.publish(msg::A{ .value = counter });
+            if (not m_pub.publish(msg::A{ .value = counter })) {
+                break;
+            }
 
             if (counter % 3 == 0) {
-                m_pub.publish(msg::B{ .value = static_cast<float>(counter) / 23.0f });
+                if (not m_pub.publish(msg::B{ .value = static_cast<float>(counter) / 23.0f })) {
+                    break;
+                }
             }
             ++counter;
 
@@ -59,7 +63,7 @@ public:
     {
         while (auto msg = m_sub.wait(token)) {
             if (auto data = msg->to_msg(); data) {
-                handle(*data->message);
+                handle(*data->content);
             } else {
                 std::println("C topic stopped");
                 break;
@@ -97,7 +101,10 @@ public:
                 handle(*msg);
             }
 
-            m_pub.publish(msg::A{ .value = counter });
+            if (not m_pub.publish(msg::A{ .value = counter })) {
+                break;
+            }
+
             ++counter;
 
             deadline    += 1000ms;
@@ -105,19 +112,20 @@ public:
         }
     }
 
+private:
     void handle(const rl::MultiRecv<msg::B, msg::C>& msg)
     {
         msg.visit(rl::Overload{
             [&](const rl::Recv<msg::B>& recv_b) {
                 if (auto b = recv_b.to_msg()) {
-                    std::println("Bar B: {}", b->message->value);
+                    std::println("Bar B: {}", b->content->value);
                 } else {
                     std::println("msg::B is closed");
                 }
             },
             [&](const rl::Recv<msg::C>& recv_c) {
                 if (auto c = recv_c.to_msg()) {
-                    std::println("Bar C: {}", c->message->string);
+                    std::println("Bar C: {}", c->content->string);
                 } else {
                     std::println("msg::C is closed");
                 }
@@ -125,7 +133,6 @@ public:
         });
     }
 
-private:
     rl::Pub<msg::A>         m_pub;
     rl::Sub<msg::B, msg::C> m_sub;
 };
@@ -144,17 +151,17 @@ public:
             msg->visit(rl::Overload{
                 [&](rl::Recv<msg::A>& recv_a) {
                     if (auto a = recv_a.to_msg()) {
-                        handle(*a->message);
+                        handle(*a->content);
                     }
                 },
                 [&](rl::Recv<msg::B>& recv_b) {
                     if (auto b = recv_b.to_msg()) {
-                        handle(*b->message);
+                        handle(*b->content);
                     }
                 },
                 [&](rl::Recv<msg::C>& recv_c) {
                     if (auto c = recv_c.to_msg()) {
-                        handle(*c->message);
+                        handle(*c->content);
                     }
                 },
             });
@@ -212,7 +219,9 @@ int main()
     auto deadline = std::chrono::steady_clock::now();
 
     while (not st.stop_requested()) {
-        pub.publish(msg::C{ .string = "hello from main thread" });
+        if (not pub.publish(msg::C{ .string = "hello from main thread" })) {
+            break;
+        };
 
         deadline    += 5000ms;
         std::ignore  = timer.sleep_until(deadline, st);
