@@ -1,5 +1,6 @@
 #pragma once
 
+#include "roslike/meta.hpp"
 #include "roslike/msg.hpp"
 
 #include <condition_variable>
@@ -20,7 +21,7 @@ namespace roslike
     {
     public:
         template <Msg... Ts>
-            requires (sizeof...(Ts) > 0)
+            requires (sizeof...(Ts) > 0) and meta::Uniq<Ts...>
         friend class Sub;
 
         friend class Waiter;

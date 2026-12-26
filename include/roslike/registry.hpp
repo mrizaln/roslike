@@ -3,7 +3,7 @@
 #include "roslike/dispatcher.hpp"
 #include "roslike/pub.hpp"
 #include "roslike/sub.hpp"
-#include "roslike/util.hpp"
+#include "roslike/meta.hpp"
 
 #include <cstddef>
 #include <memory>
@@ -73,6 +73,7 @@ namespace roslike
          * This function will automatically create a new topic if it does not exist already.
          */
         template <Msg... Ts>
+            requires meta::Uniq<Ts...>
         Pub<Ts...> create_pub()
         {
             return Pub{ find_or_create_topic<Ts>()... };
@@ -87,6 +88,7 @@ namespace roslike
          * This function will automatically create a new topic if it does not exist already.
          */
         template <Msg... Ts>
+            requires meta::Uniq<Ts...>
         Sub<Ts...> create_sub()
         {
             return Sub{ find_or_create_topic<Ts>()... };
@@ -102,8 +104,8 @@ namespace roslike
          * The function acts the same as `create_pub()` except for the fact that the types used by the
          * function is a tuple, and the types for the messages are the one being used for `Topic`.
          */
-        template <typename Tup>
-        util::BindTupTo<Tup, Pub> create_pub_tuple()
+        template <meta::UniqTup Tup>
+        meta::BindTupTo<Tup, Pub> create_pub_tuple()
         {
             auto handler = [this]<std::size_t... I>(std::index_sequence<I...>) {
                 return Pub{ find_or_create_topic<std::tuple_element_t<I, Tup>>()... };
@@ -121,8 +123,8 @@ namespace roslike
          * The function acts the same as `create_sub()` except for the fact that the types used by the
          * function is a tuple, and the types for the messages are the one being used for `Topic`.
          */
-        template <typename Tup>
-        util::BindTupTo<Tup, Sub> create_sub_tuple()
+        template <meta::UniqTup Tup>
+        meta::BindTupTo<Tup, Sub> create_sub_tuple()
         {
             auto handler = [this]<std::size_t... I>(std::index_sequence<I...>) {
                 return Sub{ find_or_create_topic<std::tuple_element_t<I, Tup>>()... };

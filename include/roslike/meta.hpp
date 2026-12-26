@@ -2,9 +2,8 @@
 
 #include <tuple>
 
-namespace roslike::util::detail
+namespace roslike::meta::detail
 {
-
     template <typename T, typename...>
     struct FrontTraits
     {
@@ -19,9 +18,21 @@ namespace roslike::util::detail
     {
         using Bound = TargetTmpl<Ts...>;
     };
+
+    template <typename...>
+    struct PackUniqueTraits : std::true_type
+    {
+    };
+
+    // inspired by: https://stackoverflow.com/a/47511516/16506263
+    template <typename T, typename... Rest>
+    struct PackUniqueTraits<T, Rest...>
+        : std::bool_constant<(!std::is_same_v<T, Rest> && ...) && PackUniqueTraits<Rest...>::value>
+    {
+    };
 }
 
-namespace roslike::util
+namespace roslike::meta
 {
     /**
      * @brief Get the first type from a variadic parameter.
@@ -34,4 +45,16 @@ namespace roslike::util
      */
     template <typename SrcTup, template <typename...> typename TargetTmpl>
     using BindTupTo = detail::TupTraits<SrcTup, TargetTmpl>::Bound;
+
+    /**
+     * @brief Enforce that a template parameter pack has unique types.
+     */
+    template <typename... Ts>
+    concept Uniq = detail::PackUniqueTraits<Ts...>::value;
+
+    /**
+     * @brief Enforce that a tuple element types is unique.
+     */
+    template <typename T>
+    concept UniqTup = BindTupTo<T, detail::PackUniqueTraits>::value;
 }

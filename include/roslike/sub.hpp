@@ -1,7 +1,7 @@
 #pragma once
 
+#include "roslike/meta.hpp"
 #include "roslike/topic.hpp"
-#include "roslike/util.hpp"
 
 #include <optional>
 
@@ -13,7 +13,7 @@ namespace roslike
      * The parameter tpyes of this template must be unique and contain 1 or more types.
      */
     template <Msg... Ts>
-        requires (sizeof...(Ts) > 0)
+        requires (sizeof...(Ts) > 0) and meta::Uniq<Ts...>
     class Sub
     {
     public:
@@ -54,7 +54,7 @@ namespace roslike
          * @return A `Recv` object containing message from publisher or close notification, or `std::nullopt`
          * when stop is requested.
          */
-        std::optional<Recv<util::GetFront<Ts...>>> wait(std::stop_token stop_token)
+        std::optional<Recv<meta::GetFront<Ts...>>> wait(std::stop_token stop_token)
             requires (sizeof...(Ts) == 1)
         {
             while (const auto slot = m_waiter->wait(stop_token)) {
@@ -71,7 +71,7 @@ namespace roslike
          * @return A `Recv` object containing message from publisher or close notification, or `std::nullopt`
          * when there is no message yet.
          */
-        [[nodiscard]] std::optional<Recv<util::GetFront<Ts...>>> try_receive()
+        [[nodiscard]] std::optional<Recv<meta::GetFront<Ts...>>> try_receive()
             requires (sizeof...(Ts) == 1)
         {
             // hint from waiter may be stale (empty, already consumed), thus the while loop

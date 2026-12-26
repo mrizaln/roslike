@@ -13,7 +13,7 @@ namespace roslike
      * The parameter types of this template must be unique.
      */
     template <Msg... Ts>
-        requires (sizeof...(Ts) > 0)
+        requires (sizeof...(Ts) > 0) and meta::Uniq<Ts...>
     class Pub
     {
     public:

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "roslike/meta.hpp"
 #include <concepts>
 #include <cstdint>
 #include <memory>
@@ -73,6 +74,7 @@ namespace roslike
      * @brief Collection of `Recv` for multiple kind of messages.
      */
     template <Msg... Ts>
+        requires meta::Uniq<Ts...>
     struct [[nodiscard]] MultiRecv
     {
         template <typename V>
