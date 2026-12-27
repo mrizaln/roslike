@@ -370,6 +370,37 @@ static ut::suite<"blocking wake up protocol semantics"> wakeup_protocol = [] {
 
         expect(not watchdog.expired()) << "wake up test watchdog expires";
     };
+
+    // The notify dedup on `Waiter::notify()` and notify requeue on `Cursor::try_receive()` powers this
+    "every Topic in a Sub get one turn to be polled before a second regardless the backlog"_test = [] {
+        constexpr auto iteration = 500uz;
+
+        auto registry = rl::Registry{};
+
+        auto pub1 = registry.create_pub<Message1>();
+        auto pub2 = registry.create_pub<Message2>();
+
+        auto sub = registry.create_sub<Message1, Message2>();
+
+        for (auto i : sv::iota(0uz, iteration)) {
+            expect(pub1.publish(Message1{ .value = static_cast<float>(i) })) << fatal;
+        }
+
+        expect(pub2.publish(Message2{
+            .msg  = Message{ .value = 1 },
+            .msg1 = Message1{ .value = 1.0f },
+        }));
+
+        auto position = 0;
+        while (auto recv = sub.try_receive()) {
+            if (std::holds_alternative<rl::Recv<Message2>>(recv->variant)) {
+                break;
+            }
+            ++position;
+        }
+
+        expect(position <= 1_i);
+    };
 };
 
 int main()
