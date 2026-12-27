@@ -152,7 +152,7 @@ namespace roslike
          */
         template <Msg T, typename Fn>
             requires std::invocable<Fn, Recv<T>>
-        SubToken subscribe(Fn&& fn)
+        SubHandle subscribe(Fn&& fn)
         {
             auto& topic = find_or_create_topic<T>();
             return m_dispatcher->subscribe(topic, std::forward<Fn>(fn));

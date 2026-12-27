@@ -13,23 +13,23 @@ namespace roslike
 {
     class Dispatcher;
 
-    class [[nodiscard]] SubToken
+    class [[nodiscard]] SubHandle
     {
     public:
         friend class Dispatcher;
 
-        SubToken(SubToken&& other)      = default;
-        SubToken& operator=(SubToken&&) = delete;
+        SubHandle(SubHandle&& other)      = default;
+        SubHandle& operator=(SubHandle&&) = delete;
 
-        SubToken(const SubToken&)            = delete;
-        SubToken& operator=(const SubToken&) = delete;
+        SubHandle(const SubHandle&)            = delete;
+        SubHandle& operator=(const SubHandle&) = delete;
 
-        ~SubToken();
+        ~SubHandle();
 
         bool active() const noexcept { return not m_dispatcher.expired(); }
 
     private:
-        SubToken(const std::shared_ptr<Dispatcher>& dispatcher, Slot slot)
+        SubHandle(const std::shared_ptr<Dispatcher>& dispatcher, Slot slot)
             : m_dispatcher{ dispatcher }
             , m_slot{ slot }
         {
@@ -42,7 +42,7 @@ namespace roslike
     class Dispatcher : std::enable_shared_from_this<Dispatcher>
     {
     public:
-        friend SubToken;
+        friend SubHandle;
 
         static std::shared_ptr<Dispatcher> create()
         {
@@ -80,7 +80,7 @@ namespace roslike
 
         template <typename T, typename Fn>
             requires std::invocable<Fn&, Recv<T>>
-        SubToken subscribe(Topic<T>& topic, Fn&& fn)
+        SubHandle subscribe(Topic<T>& topic, Fn&& fn)
         {
             auto lock = std::scoped_lock{ m_mutex };
             auto slot = acquire_slot();
@@ -93,7 +93,7 @@ namespace roslike
 
             m_entries.at(slot.index()) = std::move(entry);
 
-            return SubToken{ shared_from_this(), slot };
+            return SubHandle{ shared_from_this(), slot };
         }
 
     private:
@@ -160,7 +160,7 @@ namespace roslike
             m_free_slots.push_back(slot);
         }
 
-        // slot-indexed entries, that means, the pointer can be null
+        // slot-indexed entries, the pointer can be null
         using Entries = std::vector<std::shared_ptr<EntryBase>>;
 
         std::mutex              m_mutex;
@@ -178,7 +178,7 @@ namespace roslike
 // impl
 namespace roslike
 {
-    inline SubToken::~SubToken()
+    inline SubHandle::~SubHandle()
     {
         if (auto dispatcher = m_dispatcher.lock(); dispatcher) {
             dispatcher->remove(m_slot);

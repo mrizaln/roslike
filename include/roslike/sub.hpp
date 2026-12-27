@@ -163,7 +163,7 @@ namespace roslike
         std::optional<MultiRecv<Ts...>> poll_one()
         {
             auto result = std::get<I>(m_cursors).try_receive(*m_waiter, Slot{ I });
-            if (not result) {    // the hint outlived its message
+            if (not result) {    // stale hint, no message, read again
                 return std::nullopt;
             }
             return MultiRecv<Ts...>{ std::move(result).value() };
