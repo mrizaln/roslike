@@ -1,13 +1,13 @@
 #pragma once
 
-#include "roslike/msg.hpp"
-#include "roslike/state.hpp"
-#include "roslike/waiter.hpp"
+#include "roslike/core/msg.hpp"
+#include "roslike/core/state.hpp"
+#include "roslike/core/waiter.hpp"
 
 #include <cstdint>
 #include <optional>
 
-namespace roslike
+namespace roslike::core
 {
     /**
      * @brief A self-advancing view to the message queue of `Topic`.

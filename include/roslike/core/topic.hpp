@@ -1,13 +1,18 @@
 #pragma once
 
-#include "roslike/cursor.hpp"
-#include "roslike/state.hpp"
+#include "roslike/core/cursor.hpp"
+#include "roslike/core/state.hpp"
 
 #include <cstdint>
 #include <memory>
 #include <mutex>
 
 namespace roslike
+{
+    class Registry;
+}
+
+namespace roslike::core
 {
     class TopicBase
     {
@@ -31,7 +36,7 @@ namespace roslike
     class Topic final : public TopicBase
     {
     public:
-        friend class Registry;
+        friend class ::roslike::Registry;
 
         /**
          * @brief Close the channel for this `Topic`.

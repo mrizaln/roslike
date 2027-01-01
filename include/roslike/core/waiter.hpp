@@ -1,7 +1,7 @@
 #pragma once
 
+#include "roslike/core/msg.hpp"
 #include "roslike/meta.hpp"
-#include "roslike/msg.hpp"
 
 #include <condition_variable>
 #include <cstddef>
@@ -14,17 +14,26 @@
 
 namespace roslike
 {
+    template <core::Msg... Ts>
+        requires (sizeof...(Ts) > 0) and meta::Uniq<Ts...>
+    class Sub;
+}
+
+namespace roslike::core
+{
+    class Waiter;
+
     /**
      * @brief Represent a unique position in a `Waiter` that can be notified.
      */
     class Slot
     {
     public:
-        template <Msg... Ts>
+        template <core::Msg... Ts>
             requires (sizeof...(Ts) > 0) and meta::Uniq<Ts...>
-        friend class Sub;
+        friend class ::roslike::Sub;
 
-        friend class Waiter;
+        friend class ::roslike::core::Waiter;
 
         constexpr std::size_t index() const noexcept { return m_index; }
 

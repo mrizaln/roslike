@@ -1,13 +1,14 @@
 #pragma once
 
 #include "roslike/meta.hpp"
+
 #include <concepts>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <variant>
 
-namespace roslike
+namespace roslike::core
 {
     /// All messages being used in the library must conform to this concept.
     template <typename T>
@@ -108,16 +109,5 @@ namespace roslike
         }
 
         std::variant<Recv<Ts>...> variant;
-    };
-
-    /**
-     * @brief Overloaded visitor helper.
-     *
-     * Feel free to use this for user code.
-     */
-    template <typename... Fs>
-    struct Overload : Fs...
-    {
-        using Fs::operator()...;
     };
 }

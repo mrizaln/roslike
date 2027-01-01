@@ -1,6 +1,6 @@
 #pragma once
 
-#include "roslike/topic.hpp"
+#include "roslike/core/topic.hpp"
 
 #include <tuple>
 #include <utility>
@@ -14,7 +14,7 @@ namespace roslike
      *
      * The instance is put into inactive state when moved-from.
      */
-    template <Msg... Ts>
+    template <core::Msg... Ts>
         requires (sizeof...(Ts) > 0) and meta::Uniq<Ts...>
     class Pub
     {
@@ -26,7 +26,7 @@ namespace roslike
          *
          * The types inside each of the `Topic` must be unique.
          */
-        explicit Pub(Topic<Ts>&... topics)
+        explicit Pub(core::Topic<Ts>&... topics)
             : m_topics{ topics... }
         {
         }
@@ -81,7 +81,7 @@ namespace roslike
         }
 
     private:
-        using Topics = std::tuple<Topic<Ts>...>;
+        using Topics = std::tuple<core::Topic<Ts>...>;
 
         Topics m_topics;
     };

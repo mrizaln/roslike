@@ -1,3 +1,4 @@
+#include "roslike/overload.hpp"
 #include "roslike/registry.hpp"
 #include "roslike/timer.hpp"
 
@@ -113,17 +114,17 @@ public:
     }
 
 private:
-    void handle(const rl::MultiRecv<msg::B, msg::C>& msg)
+    void handle(const rl::core::MultiRecv<msg::B, msg::C>& msg)
     {
         msg.visit(rl::Overload{
-            [&](const rl::Recv<msg::B>& recv_b) {
+            [&](const rl::core::Recv<msg::B>& recv_b) {
                 if (auto b = recv_b.to_msg()) {
                     std::println("Bar B: {}", b->content->value);
                 } else {
                     std::println("msg::B is closed");
                 }
             },
-            [&](const rl::Recv<msg::C>& recv_c) {
+            [&](const rl::core::Recv<msg::C>& recv_c) {
                 if (auto c = recv_c.to_msg()) {
                     std::println("Bar C: {}", c->content->string);
                 } else {
@@ -149,17 +150,17 @@ public:
     {
         while (auto msg = m_sub.wait(token)) {
             msg->visit(rl::Overload{
-                [&](rl::Recv<msg::A>& recv_a) {
+                [&](rl::core::Recv<msg::A>& recv_a) {
                     if (auto a = recv_a.to_msg()) {
                         handle(*a->content);
                     }
                 },
-                [&](rl::Recv<msg::B>& recv_b) {
+                [&](rl::core::Recv<msg::B>& recv_b) {
                     if (auto b = recv_b.to_msg()) {
                         handle(*b->content);
                     }
                 },
-                [&](rl::Recv<msg::C>& recv_c) {
+                [&](rl::core::Recv<msg::C>& recv_c) {
                     if (auto c = recv_c.to_msg()) {
                         handle(*c->content);
                     }

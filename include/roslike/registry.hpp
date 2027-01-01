@@ -72,7 +72,7 @@ namespace roslike
          *
          * This function will automatically create a new topic if it does not exist already.
          */
-        template <Msg... Ts>
+        template <core::Msg... Ts>
             requires meta::Uniq<Ts...>
         Pub<Ts...> create_pub()
         {
@@ -87,7 +87,7 @@ namespace roslike
          *
          * This function will automatically create a new topic if it does not exist already.
          */
-        template <Msg... Ts>
+        template <core::Msg... Ts>
             requires meta::Uniq<Ts...>
         Sub<Ts...> create_sub()
         {
@@ -150,8 +150,8 @@ namespace roslike
          * A subscription that outlives the registry is inert: it receives nothing, and destroying it does
          * nothing.
          */
-        template <Msg T, typename Fn>
-            requires std::invocable<Fn, Recv<T>>
+        template <core::Msg T, typename Fn>
+            requires std::invocable<Fn, core::Recv<T>>
         SubHandle subscribe(Fn&& fn)
         {
             auto& topic = find_or_create_topic<T>();
@@ -159,21 +159,21 @@ namespace roslike
         }
 
     private:
-        using TopicsTable = std::unordered_map<std::type_index, std::unique_ptr<TopicBase>>;
+        using TopicsTable = std::unordered_map<std::type_index, std::unique_ptr<core::TopicBase>>;
 
-        template <Msg T>
-        Topic<T>& find_or_create_topic()
+        template <core::Msg T>
+        core::Topic<T>& find_or_create_topic()
         {
             auto lock = std::scoped_lock{ m_topics_mutex };
 
             auto found = m_topics.find(typeid(T));
             if (found == m_topics.end()) {
-                auto topic   = std::unique_ptr<Topic<T>>{ new Topic<T>{ m_queue_capacity } };
+                auto topic   = std::unique_ptr<core::Topic<T>>{ new core::Topic<T>{ m_queue_capacity } };
                 auto [it, _] = m_topics.emplace(typeid(T), std::move(topic));
                 found        = it;
             }
 
-            return *static_cast<Topic<T>*>(found->second.get());
+            return *static_cast<core::Topic<T>*>(found->second.get());
         }
 
         std::size_t m_queue_capacity;

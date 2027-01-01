@@ -1,8 +1,8 @@
 #pragma once
 
-#include "roslike/cursor.hpp"
-#include "roslike/topic.hpp"
-#include "roslike/waiter.hpp"
+#include "roslike/core/cursor.hpp"
+#include "roslike/core/topic.hpp"
+#include "roslike/core/waiter.hpp"
 
 #include <condition_variable>
 #include <memory>
@@ -29,14 +29,14 @@ namespace roslike
         bool active() const noexcept { return not m_dispatcher.expired(); }
 
     private:
-        SubHandle(const std::shared_ptr<Dispatcher>& dispatcher, Slot slot)
+        SubHandle(const std::shared_ptr<Dispatcher>& dispatcher, core::Slot slot)
             : m_dispatcher{ dispatcher }
             , m_slot{ slot }
         {
         }
 
         std::weak_ptr<Dispatcher> m_dispatcher;
-        Slot                      m_slot;
+        core::Slot                m_slot;
     };
 
     class Dispatcher : std::enable_shared_from_this<Dispatcher>
@@ -79,13 +79,13 @@ namespace roslike
         }
 
         template <typename T, typename Fn>
-            requires std::invocable<Fn&, Recv<T>>
-        SubHandle subscribe(Topic<T>& topic, Fn&& fn)
+            requires std::invocable<Fn&, core::Recv<T>>
+        SubHandle subscribe(core::Topic<T>& topic, Fn&& fn)
         {
             auto lock = std::scoped_lock{ m_mutex };
             auto slot = acquire_slot();
 
-            auto waiter = std::shared_ptr<Waiter>{ shared_from_this(), &m_waiter };
+            auto waiter = std::shared_ptr<core::Waiter>{ shared_from_this(), &m_waiter };
             auto cursor = topic.attach(std::move(waiter), slot);
 
             using FnEntry = Entry<T, std::decay_t<Fn>>;
@@ -99,34 +99,34 @@ namespace roslike
     private:
         struct EntryBase
         {
-            virtual ~EntryBase()                     = default;
-            virtual void dispatch(Waiter&, Slot)     = 0;
-            virtual void detach(const Waiter&, Slot) = 0;
+            virtual ~EntryBase()                                 = default;
+            virtual void dispatch(core::Waiter&, core::Slot)     = 0;
+            virtual void detach(const core::Waiter&, core::Slot) = 0;
         };
 
-        template <Msg T, typename Fn>
+        template <core::Msg T, typename Fn>
         struct Entry final : EntryBase
         {
-            void dispatch(Waiter& waiter, Slot slot) override
+            void dispatch(core::Waiter& waiter, core::Slot slot) override
             {
                 if (auto result = cursor.try_receive(waiter, slot); result) {
                     fn(std::move(*result));
                 }
             }
 
-            void detach(const Waiter& waiter, Slot slot) override
+            void detach(const core::Waiter& waiter, core::Slot slot) override
             {
                 topic.detach(waiter, slot);    //
             }
 
-            Topic<T>  topic;
-            Cursor<T> cursor;
-            Fn        fn;
+            core::Topic<T>  topic;
+            core::Cursor<T> cursor;
+            Fn              fn;
         };
 
         Dispatcher() = default;
 
-        Slot acquire_slot()
+        core::Slot acquire_slot()
         {
             if (m_free_slots.empty()) {
                 auto slot = m_waiter.add_slot();
@@ -141,7 +141,7 @@ namespace roslike
 
         /// Returns after the callback of `slot` is guaranteed not to be running or to start again. Called
         /// from inside a callback (dispatcher thread), it does not wait, since that would deadlock.
-        void remove(Slot slot)
+        void remove(core::Slot slot)
         {
             auto entry = std::shared_ptr<EntryBase>{};    // declared before lock, destroyed after unlock
             auto lock  = std::unique_lock{ m_mutex };
@@ -166,12 +166,12 @@ namespace roslike
         std::mutex              m_mutex;
         std::condition_variable m_idle;
 
-        Waiter  m_waiter;
-        Entries m_entries;
+        core::Waiter m_waiter;
+        Entries      m_entries;
 
-        std::vector<Slot>   m_free_slots;
-        std::optional<Slot> m_running;
-        std::thread::id     m_thread_id;
+        std::vector<core::Slot>   m_free_slots;
+        std::optional<core::Slot> m_running;
+        std::thread::id           m_thread_id;
     };
 }
 

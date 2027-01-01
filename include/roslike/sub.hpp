@@ -1,7 +1,7 @@
 #pragma once
 
+#include "roslike/core/topic.hpp"
 #include "roslike/meta.hpp"
-#include "roslike/topic.hpp"
 
 #include <optional>
 
@@ -15,7 +15,7 @@ namespace roslike
      * The instance will be put on an inactive state if it is moved-from. At that point, the instance is
      * unusable.
      */
-    template <Msg... Ts>
+    template <core::Msg... Ts>
         requires (sizeof...(Ts) > 0) and meta::Uniq<Ts...>
     class Sub
     {
@@ -27,7 +27,7 @@ namespace roslike
          *
          * The types inside each of the `Topic` must be unique.
          */
-        Sub(Topic<Ts>&... topics)
+        Sub(core::Topic<Ts>&... topics)
             : Sub{ std::index_sequence_for<Ts...>{}, topics... }
         {
         }
@@ -59,7 +59,7 @@ namespace roslike
          *
          * @throw When the instance is inactive.
          */
-        std::optional<Recv<meta::GetFront<Ts...>>> wait(std::stop_token stop_token)
+        std::optional<core::Recv<meta::GetFront<Ts...>>> wait(std::stop_token stop_token)
             requires (sizeof...(Ts) == 1)
         {
             if (not active()) {
@@ -82,7 +82,7 @@ namespace roslike
          *
          * @throw When the instance is inactive.
          */
-        [[nodiscard]] std::optional<Recv<meta::GetFront<Ts...>>> try_receive()
+        [[nodiscard]] std::optional<core::Recv<meta::GetFront<Ts...>>> try_receive()
             requires (sizeof...(Ts) == 1)
         {
             if (not active()) {
@@ -108,7 +108,7 @@ namespace roslike
          *
          * @throw When the instance is inactive.
          */
-        [[nodiscard]] std::optional<MultiRecv<Ts...>> wait(std::stop_token stop_token)
+        [[nodiscard]] std::optional<core::MultiRecv<Ts...>> wait(std::stop_token stop_token)
             requires (sizeof...(Ts) > 1)
         {
             if (not active()) {
@@ -131,7 +131,7 @@ namespace roslike
          *
          * @throw When the instance is inactive.
          */
-        [[nodiscard]] std::optional<MultiRecv<Ts...>> try_receive()
+        [[nodiscard]] std::optional<core::MultiRecv<Ts...>> try_receive()
             requires (sizeof...(Ts) > 1)
         {
             if (not active()) {
@@ -150,34 +150,34 @@ namespace roslike
         [[nodiscard]] bool active() const { return m_waiter != nullptr; }
 
     private:
-        using Cursors = std::tuple<Cursor<Ts>...>;
+        using Cursors = std::tuple<core::Cursor<Ts>...>;
 
         template <std::size_t... Is>
-        Sub(std::index_sequence<Is...>, Topic<Ts>&... topics)
-            : m_waiter{ std::make_shared<Waiter>(sizeof...(topics)) }
-            , m_cursors{ topics.attach(m_waiter, Slot{ Is })... }
+        Sub(std::index_sequence<Is...>, core::Topic<Ts>&... topics)
+            : m_waiter{ std::make_shared<core::Waiter>(sizeof...(topics)) }
+            , m_cursors{ topics.attach(m_waiter, core::Slot{ Is })... }
         {
         }
 
         template <std::size_t I>
-        std::optional<MultiRecv<Ts...>> poll_one()
+        std::optional<core::MultiRecv<Ts...>> poll_one()
         {
-            auto result = std::get<I>(m_cursors).try_receive(*m_waiter, Slot{ I });
+            auto result = std::get<I>(m_cursors).try_receive(*m_waiter, core::Slot{ I });
             if (not result) {    // stale hint, no message, read again
                 return std::nullopt;
             }
-            return MultiRecv<Ts...>{ std::move(result).value() };
+            return core::MultiRecv<Ts...>{ std::move(result).value() };
         }
 
         template <std::size_t... Is>
-        std::optional<MultiRecv<Ts...>> poll(Slot slot, std::index_sequence<Is...>)
+        std::optional<core::MultiRecv<Ts...>> poll(core::Slot slot, std::index_sequence<Is...>)
         {
-            auto message = std::optional<MultiRecv<Ts...>>{};
+            auto message = std::optional<core::MultiRecv<Ts...>>{};
             ((slot.index() == Is && (message = poll_one<Is>(), true)) || ...);
             return message;
         }
 
-        std::shared_ptr<Waiter> m_waiter;
-        Cursors                 m_cursors;
+        std::shared_ptr<core::Waiter> m_waiter;
+        Cursors                       m_cursors;
     };
 }

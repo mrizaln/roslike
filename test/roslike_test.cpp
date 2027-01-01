@@ -39,11 +39,11 @@ struct NonMove
     NonMove(NonMove&&) = delete;
 };
 
-static_assert(rl::Msg<Message>);
-static_assert(rl::Msg<Message1>);
-static_assert(rl::Msg<Message2>);
-static_assert(rl::Msg<Message3>);
-static_assert(not rl::Msg<NonMove>);
+static_assert(rl::core::Msg<Message>);
+static_assert(rl::core::Msg<Message1>);
+static_assert(rl::core::Msg<Message2>);
+static_assert(rl::core::Msg<Message3>);
+static_assert(not rl::core::Msg<NonMove>);
 
 template <>
 struct std::formatter<Message> : std::formatter<std::string_view>
@@ -393,7 +393,7 @@ static ut::suite<"blocking wake up protocol semantics"> wakeup_protocol = [] {
 
         auto position = 0;
         while (auto recv = sub.try_receive()) {
-            if (std::holds_alternative<rl::Recv<Message2>>(recv->variant)) {
+            if (std::holds_alternative<rl::core::Recv<Message2>>(recv->variant)) {
                 break;
             }
             ++position;
